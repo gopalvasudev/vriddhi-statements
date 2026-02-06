@@ -64,12 +64,14 @@ def get_latest_release(repo: str, token: str) -> Optional[ReleaseInfo]:
     )
 
 
-def download_asset(asset_url: str, token: str, dest_path: Path) -> Path:
+def download_asset(api_url: str, token: str, dest_path: Path) -> Path:
     """
     Download a release asset to a local file.
 
+    For private repos, uses the GitHub API URL with authentication.
+
     Args:
-        asset_url: URL to download from (browser_download_url)
+        api_url: API URL for the asset (from asset["url"])
         token: GitHub personal access token
         dest_path: Local path to save the file
 
@@ -82,7 +84,8 @@ def download_asset(asset_url: str, token: str, dest_path: Path) -> Path:
         "X-GitHub-Api-Version": "2022-11-28",
     }
 
-    response = requests.get(asset_url, headers=headers, stream=True)
+    # Follow redirects - GitHub API redirects to a temporary download URL
+    response = requests.get(api_url, headers=headers, stream=True, allow_redirects=True)
     response.raise_for_status()
 
     dest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -120,9 +123,10 @@ def download_release_assets(release: ReleaseInfo, token: str, cache_dir: Path) -
             downloaded[name] = dest_path
             continue
 
-        # Download the asset
-        download_url = asset["browser_download_url"]
-        download_asset(download_url, token, dest_path)
+        # Download using API URL (works for private repos)
+        # The "url" field is the API endpoint, not browser_download_url
+        api_url = asset["url"]
+        download_asset(api_url, token, dest_path)
         downloaded[name] = dest_path
 
     return downloaded
